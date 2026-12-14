@@ -11,7 +11,7 @@
       appId: "1:734450741061:web:83bd3631aece255542982c"
     },
     ownerEmail: "yashrohda32@gmail.com",
-    gate: "site",
+    gate: "none",
     afterLogin: {
       customer: "index.html",
       owner: "index.html#orders"
