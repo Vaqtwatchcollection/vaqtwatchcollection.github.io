@@ -91,25 +91,18 @@
   } };
 
   /* Customer orders are saved in the database so the owner sees them on the Orders page. */
-  w.VaqtBackend = { addOrder: function (o) {
-    return getDb().then(function (d) {
+    w.VaqtBackend = { addOrder: function (o) {
+    return authReady.then(function () {
       var u = cur && cur.user;
-      return d.collection("orders").add(Object.assign({ t: Date.now(), status: "new", uid: (u && u.uid) || "demo", authPhone: (cur && cur.phone) || "" }, o));
-    }).catch(function () {});
+      return u ? u : A.signInAnonymously();
+    }).then(function (u) {
+      return getDb().then(function (d) {
+        return d.collection("orders").add(Object.assign({}, o || {}, {
+          t: Date.now(),
+          status: "new",
+          uid: u.uid,
+          authPhone: ""
+        }));
+      });
+    });
   } };
-
-  /* Visitors must log in first (switch off or change in vaqt-auth.js: gate) */
-  if (cfg.gate === "site") {
-    var here = (location.pathname.split("/").pop() || "index.html") + (location.hash || "");
-    A.require("customer", "login.html?next=" + encodeURIComponent(here));
-  }
-
-  authReady.then(function () { return loadSite(); }).then(function (o) {
-    if (o) onReady(function () { if (w.vaqtSetData) w.vaqtSetData(o); });
-  }).catch(function () {}).then(done);
-
-  onReady(function () {
-    var b = document.getElementById("aSignOut");
-    if (b) b.onclick = function () { A.signOut().then(function () { location.href = "login.html"; }); };
-  });
-})(window);
