@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    // CHANGE THIS to your own number (international format). Add more numbers inside the list if needed.
+    function isOwner() { return signedIn() && request.auth.token.phone_number in ['+91XXXXXXXXXX']; }
+
+    // Products and the WhatsApp number: everyone can read, only the owner can change
+    match /site/{doc} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // Orders: a signed-in customer can place an order for themselves; only the owner can read all, change or delete
+    match /orders/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'new';
+      allow read: if isOwner() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow update, delete: if isOwner();
+    }
+  }
+}

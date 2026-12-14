@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login | Vaqt Watch Co.</title>
+<style>
+  :root { color-scheme: dark; --bg: #121316; --card: #1b1d21; --ink: #f2eee4; --muted: #8b8577; --accent: #d9b45a; --line: rgba(255,255,255,.14); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: radial-gradient(ellipse at 50% 30%, #23262c, var(--bg) 70%); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .card { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px 24px; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+  .brand { text-align: center; font: 600 24px "Iowan Old Style", Palatino, Georgia, serif; letter-spacing: .38em; margin-bottom: 4px; }
+  .sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+  h1 { font-size: 18px; margin: 0 0 14px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+  .row { display: flex; gap: 8px; }
+  .cc { padding: 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: rgba(255,255,255,.04); }
+  input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: inherit; font-size: 16px; }
+  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  #otp { text-align: center; letter-spacing: .5em; font-size: 22px; }
+  button.main { width: 100%; margin-top: 14px; padding: 13px; border: 0; border-radius: 10px; background: var(--accent); color: #1c1a17; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+  button.main:disabled { opacity: .5; cursor: default; }
+  .link { background: none; border: 0; color: var(--muted); font-size: 13px; cursor: pointer; padding: 6px 0; text-decoration: underline; }
+  .links { display: flex; justify-content: space-between; margin-top: 8px; }
+  .err { min-height: 18px; margin-top: 10px; font-size: 13px; color: #ff8f8f; }
+  .demo { background: rgba(217,180,90,.14); border: 1px solid var(--accent); color: var(--accent); border-radius: 10px; padding: 10px; font-size: 12px; margin-bottom: 16px; line-height: 1.45; }
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; letter-spacing: .12em; font-weight: 600; margin: 4px 0 10px; }
+  .badge.owner { background: var(--accent); color: #1c1a17; } .badge.customer { background: rgba(255,255,255,.12); }
+  .done { text-align: center; } .done p { color: var(--muted); font-size: 14px; margin: 4px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="brand">VAQT</div>
+  <div class="sub">Sign in with your phone number</div>
+  <div class="demo" id="demo" hidden>Demo mode: no real SMS is sent. Use any phone number and the code <b>123456</b>. The number <b>9999999999</b> signs in as owner. Add your Firebase details in <code>vaqt-auth.js</code> to turn real OTP on.</div>
+
+  <form id="stPhone" autocomplete="on">
+    <h1>Enter your phone number</h1>
+    <label for="phone">Mobile number</label>
+    <div class="row"><div class="cc" id="cc">+91</div><input id="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="98765 43210" maxlength="16"></div>
+    <button class="main" id="sendBtn" type="submit">Send OTP</button>
+  </form>
+
+  <form id="stOtp" hidden>
+    <h1>Enter the code</h1>
+    <label for="otp" id="otpHint">We sent a 6-digit code.</label>
+    <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------">
+    <button class="main" id="verifyBtn" type="submit">Verify and continue</button>
+    <div class="links"><button type="button" class="link" id="change">Change number</button><button type="button" class="link" id="resend">Resend code</button></div>
+  </form>
+
+  <div id="stDone" class="done" hidden>
+    <h1>You are signed in</h1>
+    <span class="badge" id="badge"></span>
+    <p id="who"></p>
+    <button class="main" id="go" type="button">Continue</button>
+    <button class="link" id="out" type="button" style="margin-top:10px">Sign out</button>
+  </div>
+  <div class="err" id="err" role="status"></div>
+</div>
+<script src="vaqt-auth.js"></script>
+<script>
+(function () {
+  var A = window.VaqtAuth, $ = function (id) { return document.getElementById(id); };
+  var phoneFull = "", cur = null, step = "phone", timer = 0;
+  $("cc").textContent = A.CONFIG.countryCode;
+  function err(t) { $("err").textContent = t || ""; }
+  function show(which) { $("stPhone").hidden = which !== "phone"; $("stOtp").hidden = which !== "otp"; $("stDone").hidden = which !== "done"; }
+  function mask(p) { return p.slice(0, 3) + " " + "\u2022".repeat(Math.max(0, p.length - 7)) + p.slice(-4); }
+  function render() {
+    if (!cur) return;
+    $("demo").hidden = !cur.demo;
+    if (cur.error) err(cur.error);
+    if (cur.user) {
+      show("done"); $("badge").textContent = cur.role === "owner" ? "OWNER" : "CUSTOMER"; $("badge").className = "badge " + cur.role;
+      $("who").textContent = mask(cur.phone) + (cur.role === "owner" ? "  |  full access" : "  |  shopping access"); err("");
+    } else show(step);
+  }
+  function tick() {
+    clearInterval(timer); var left = 30; $("resend").disabled = true; $("resend").textContent = "Resend in " + left + "s";
+    timer = setInterval(function () { left--; if (left <= 0) { clearInterval(timer); $("resend").disabled = false; $("resend").textContent = "Resend code"; } else $("resend").textContent = "Resend in " + left + "s"; }, 1000);
+  }
+  function send() {
+    err(""); var b = $("sendBtn"); b.disabled = true;
+    return A.sendOtp($("phone").value, "sendBtn").then(function (full) {
+      phoneFull = full; step = "otp"; $("otpHint").textContent = "We sent a 6-digit code to " + mask(full) + "."; $("otp").value = ""; render(); $("otp").focus(); tick();
+    }).catch(function (e) { err(e.message); }).then(function () { b.disabled = false; });
+  }
+  $("stPhone").addEventListener("submit", function (e) { e.preventDefault(); send(); });
+  $("resend").onclick = function () { send(); };
+  $("change").onclick = function () { step = "phone"; err(""); render(); };
+  $("stOtp").addEventListener("submit", function (e) {
+    e.preventDefault(); err(""); var b = $("verifyBtn"); b.disabled = true;
+    A.verifyOtp($("otp").value).catch(function (x) { err(x.message); }).then(function () { b.disabled = false; });
+  });
+  $("go").onclick = function () { window.location.href = A.destination(); };
+  $("out").onclick = function () { step = "phone"; A.signOut(); };
+  A.onChange(function (s) { cur = s; render(); });
+})();
+</script>
+</body>
+</html>

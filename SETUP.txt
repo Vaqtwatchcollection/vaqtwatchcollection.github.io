@@ -1,0 +1,61 @@
+VAQT WATCH SHOP: putting it on your own domain
+================================================
+
+FILES (keep them all in the same folder on your hosting)
+  index.html        the shop (ring, Men/Women/Unisex, Saved, Cart, Order, Manage, Orders)
+  login.html        phone + OTP login (shows OWNER or CUSTOMER)
+  vaqt-auth.js      login logic and YOUR SETTINGS (Firebase details, owner phone, gate)
+  vaqt-backend.js   saves products and orders (you do not edit this)
+  firestore.rules   the security rules for the database
+
+STEP 0. Try it with no setup
+  Open login.html in a browser (or put the folder on any hosting). It runs in DEMO mode:
+  any phone number works, the code is 123456, and 9999999999 is the owner.
+  In demo mode everything is saved only in that one browser, nothing is secure, and no SMS is sent.
+
+STEP 1. Firebase project (free to start)
+  1. console.firebase.google.com > Add project (any name).
+  2. Project settings (gear) > Your apps > Web (</>) > register app. Copy the 4 values
+     apiKey, authDomain, projectId, appId into CONFIG.firebase at the top of vaqt-auth.js.
+  3. Build > Authentication > Get started > Sign-in method > Phone > Enable.
+  4. Authentication > Settings > Authorized domains > Add your domain (for example vaqt.in).
+  5. Project upgrade to the Blaze plan (card needed). Phone OTP SMS is billed per SMS; the first 10 SMS
+     per day are free. Then in Google Cloud > Billing > Budgets set an alert (for example 500 rupees).
+  6. Build > Firestore Database > Create database (choose a nearby place, for example Mumbai, production mode).
+  7. Firestore > Rules: open firestore.rules, replace +91XXXXXXXXXX with YOUR phone number, paste it all
+     into the Rules box and press Publish.
+
+STEP 2. Tell the site who the owner is
+  In vaqt-auth.js set  ownerPhones: ["+91XXXXXXXXXX"]  (same number as in the rules).
+  Only this number becomes OWNER. Everyone else who verifies a number is a CUSTOMER.
+  The rules in step 1 are what really protect your data. The page only decides what to show.
+
+STEP 3. Put it online
+  Any static hosting works: Firebase Hosting, Netlify, Cloudflare Pages, GoDaddy, Hostinger and so on.
+  Upload the whole folder. Then connect your domain with that host (they show the steps).
+  Make sure the domain is also in Firebase > Authentication > Authorized domains (step 1.4).
+
+STEP 4. First use (you, the owner)
+  1. Open your site, log in with the OWNER phone number. You will see Manage and Orders at the top.
+  2. Manage > Order settings: type your WhatsApp number (91XXXXXXXXXX) so customers can also ping you on
+     WhatsApp when they order. Add, edit or remove watches, then press Publish changes.
+  3. Orders customers place appear on the Orders page by themselves. Change a status (New, Confirmed,
+     Delivered, Cancelled) or reply to the customer on WhatsApp from there.
+  4. At first the site shows the watches that come with the files. Your first Publish saves your own list.
+
+SETTINGS you may want (vaqt-auth.js)
+  gate: "site"   visitors must log in with OTP before seeing the shop.
+  gate: "none"   anyone can look without logging in (orders then reach you on WhatsApp only, not on the Orders page).
+  afterLogin     where owner and customer land after login.
+
+BEFORE YOU GO LIVE, TEST
+  - Firebase > Authentication > Sign-in method > Phone > "Phone numbers for testing": add a test number and
+    code, log in with it, place a test order, and check that it shows on the Orders page when you log in as owner.
+  - Log in with a different (customer) number and confirm Manage and Orders are NOT visible.
+  - Check one real SMS arrives.
+
+LIMITS AND NOTES
+  - Costs and free limits change; check the Firebase pricing page before launch.
+  - Product photos are saved inside the database. Keep them small (the Manage form shrinks them for you).
+  - Whoever has the owner SIM and phone is the owner. Keep it safe.
+  - This was prepared without access to your Firebase project, so the first real run is yours to check.
