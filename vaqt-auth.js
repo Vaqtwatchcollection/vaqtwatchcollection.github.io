@@ -152,7 +152,16 @@
         throw new Error(message(e));
       });
     },
-
+    signInAnonymously: function () {
+      return readyAuth().then(function (a) {
+        if (a.currentUser) return a.currentUser;
+        return a.signInAnonymously().then(function (cred) {
+          return cred.user;
+        });
+      }).catch(function (e) {
+        throw new Error(message(e));
+      });
+    },
     resetPassword: function (email) {
       return readyAuth().then(function (a) {
         return a.sendPasswordResetEmail(
