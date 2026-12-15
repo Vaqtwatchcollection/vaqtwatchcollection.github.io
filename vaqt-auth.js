@@ -1,5 +1,7 @@
-
-/* VaqtWatch Firebase authentication */
+/* VaqtWatch owner authentication (Firebase Email/Password).
+   - Customers never sign in. Only the owner signs in, on owner-login.html.
+   - The checks in this file only decide what the page SHOWS.
+     The real lock is the Firestore security rules (see firestore.rules). */
 (function (w) {
   "use strict";
 
@@ -11,261 +13,195 @@
       appId: "1:734450741061:web:83bd3631aece255542982c"
     },
     ownerEmail: "yashrohda32@gmail.com",
-    gate: "none",
-    afterLogin: {
-      customer: "index.html",
-      owner: "index.html#orders"
-    }
+    siteUrl: "https://vaqtwatchcollection.github.io/",
+    loginPage: "owner-login.html"
   };
 
   var SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+  var GENERIC_BAD = "Email or password is incorrect.";
   var listeners = [];
-  var ready = false;
   var auth = null;
-  var initError = "";
+  var firstState = false;
+  var resolveFirst;
+  var firstPromise = new Promise(function (r) { resolveFirst = r; });
+  var state = { user: null, email: "", role: null, pendingVerification: false, error: "" };
+  var scriptCache = {};
 
-  var state = {
-    user: null,
-    email: "",
-    role: null,
-    demo: false,
-    error: ""
-  };
+  function isOwnerEmail(e) {
+    return String(e || "").trim().toLowerCase() === CONFIG.ownerEmail;
+  }
+
+  /* The owner is: the owner email AND a verified email AND not an anonymous account. */
+  function roleOf(user) {
+    if (!user || user.isAnonymous) return null;
+    return (isOwnerEmail(user.email) && user.emailVerified) ? "owner" : "customer";
+  }
 
   function snap() {
     return {
       user: state.user,
       email: state.email,
       role: state.role,
-      demo: false,
+      pendingVerification: state.pendingVerification,
       error: state.error,
       emailVerified: !!(state.user && state.user.emailVerified)
     };
   }
 
   function emit() {
-    ready = true;
-    listeners.slice().forEach(function (fn) {
-      try { fn(snap()); } catch (e) {}
-    });
+    if (!firstState) { firstState = true; resolveFirst(snap()); }
+    listeners.slice().forEach(function (fn) { try { fn(snap()); } catch (e) { /* a broken listener must not stop the others */ } });
+  }
+
+  function applyUser(user) {
+    state.user = user || null;
+    state.email = (user && user.email) || "";
+    state.role = roleOf(user);
+    state.pendingVerification = !!(user && !user.isAnonymous && isOwnerEmail(user.email) && !user.emailVerified);
   }
 
   function load(src) {
-    return new Promise(function (ok, bad) {
+    if (scriptCache[src]) return scriptCache[src];
+    scriptCache[src] = new Promise(function (ok, bad) {
       var s = document.createElement("script");
       s.src = src;
       s.onload = ok;
-      s.onerror = function () {
-        bad(new Error("Firebase SDK load failed. Check internet connection."));
-      };
+      s.onerror = function () { delete scriptCache[src]; bad(new Error("Could not load Firebase. Check your internet connection.")); };
       document.head.appendChild(s);
     });
+    return scriptCache[src];
   }
 
   function message(e) {
-    var c = e && e.code || "";
+    var c = (e && e.code) || "";
     var map = {
-      "auth/email-already-in-use": "This email is already registered. Please sign in.",
       "auth/invalid-email": "Please enter a valid email address.",
-      "auth/weak-password": "Use a stronger password (at least 6 characters).",
-      "auth/user-not-found": "No account found. Create an account first.",
-      "auth/wrong-password": "Incorrect email or password.",
-      "auth/invalid-credential": "Email or password is incorrect.",
-      "auth/popup-blocked": "The Google sign-in popup was blocked. Allow popups or try again.",
-      "auth/unauthorized-domain": "Add vaqtwatchco.pages.dev in Firebase Authentication > Settings > Authorized domains.",
-      "auth/operation-not-allowed": "Enable Email/Password and Google providers in Firebase Authentication.",
-      "auth/too-many-requests": "Too many attempts. Please wait and try again."
+      "auth/user-not-found": GENERIC_BAD,
+      "auth/wrong-password": GENERIC_BAD,
+      "auth/invalid-credential": GENERIC_BAD,
+      "auth/invalid-login-credentials": GENERIC_BAD,
+      "auth/user-disabled": "This account has been disabled.",
+      "auth/unauthorized-domain": "This website address is not allowed yet. In Firebase Console open Authentication > Settings > Authorized domains and add vaqtwatchcollection.github.io.",
+      "auth/operation-not-allowed": "Email/Password sign-in is switched off. In Firebase Console open Authentication > Sign-in method and enable Email/Password.",
+      "auth/too-many-requests": "Too many attempts. Please wait a few minutes and try again.",
+      "auth/network-request-failed": "Network problem. Check your internet connection and try again."
     };
     return map[c] || (e && e.message) || "Something went wrong. Please try again.";
   }
 
-  function roleOf(user) {
-    if (!user) return null;
-
-    var isOwner =
-      String(user.email || "").toLowerCase() === CONFIG.ownerEmail &&
-      (user.emailVerified ||
-       user.providerData.some(function (p) {
-         return p.providerId === "google.com";
-       }));
-
-    return isOwner ? "owner" : "customer";
-  }
-
-  function setUser(user) {
-  state.user = user || null;
-  state.email = user && user.email || "";
-  state.role = roleOf(user);
-  emit();
-
-  if (user && user.email && !user.emailVerified) {
-    user.reload().then(function () {
-      state.user = auth.currentUser;
-      state.email = auth.currentUser.email || "";
-      state.role = roleOf(auth.currentUser);
+  /* Resolves with the Firebase auth object, or rejects if Firebase could not start. */
+  var authInit = load(SDK + "firebase-app-compat.js")
+    .then(function () { return load(SDK + "firebase-auth-compat.js"); })
+    .then(function () {
+      if (!firebase.apps.length) firebase.initializeApp(CONFIG.firebase);
+      auth = firebase.auth();
+      try { auth.useDeviceLanguage(); } catch (e) {}
+      var P = firebase.auth.Auth.Persistence;
+      /* Keep the owner signed in across refreshes and browser restarts (falls back gracefully). */
+      return auth.setPersistence(P.LOCAL)
+        .catch(function () { return auth.setPersistence(P.SESSION); })
+        .catch(function () { return auth.setPersistence(P.NONE); })
+        .then(function () {
+          auth.onAuthStateChanged(function (user) {
+            state.error = "";
+            applyUser(user);
+            emit();
+            /* If the owner verified the email in another tab or device, pick that up and refresh the token
+               (Firestore rules read the verified flag from the token). */
+            if (state.pendingVerification && user) {
+              user.reload()
+                .then(function () { return user.getIdToken(true); })
+                .then(function () {
+                  if (auth.currentUser && auth.currentUser.uid === user.uid) { applyUser(auth.currentUser); emit(); }
+                })
+                .catch(function () {});
+            }
+          });
+          return auth;
+        });
+    })
+    .catch(function (e) {
+      state.error = message(e);
+      applyUser(null);
       emit();
-    }).catch(function () {});
-  }
-  }
+      throw e;
+    });
+  authInit.catch(function () {}); /* error is already reported through state.error */
 
-  function readyAuth() {
-    if (auth) return Promise.resolve(auth);
-    if (initError) return Promise.reject(new Error(initError));
-    return window.__vaqtAuthInit;
-  }
+  function whenAuth() { return authInit; }
 
   var api = {
     CONFIG: CONFIG,
     configured: true,
+    isOwnerEmail: isOwnerEmail,
+
     current: snap,
 
+    /* Resolves once the first sign-in state is known (also resolves if Firebase failed to load). */
+    whenReady: function () { return firstPromise; },
+
+    /* Registers a listener. Returns a function that removes it. */
     onChange: function (fn) {
       listeners.push(fn);
-      if (ready) fn(snap());
+      if (firstState) { try { fn(snap()); } catch (e) {} }
+      return function () { listeners = listeners.filter(function (f) { return f !== fn; }); };
     },
 
+    /* Owner sign-in. Rejects with an Error whose message is safe to show. */
     signIn: function (email, password) {
-  return readyAuth().then(function (a) {
-    return a.signInWithEmailAndPassword(
-      String(email || "").trim(),
-      password || ""
-    );
-  }).then(function (cred) {
-    if (
-      String(cred.user.email || "").toLowerCase() === CONFIG.ownerEmail &&
-      !cred.user.emailVerified
-    ) {
-      return cred.user.sendEmailVerification().then(function () {
-        throw new Error("Verification email sent. Please check your Gmail inbox and verify your email.");
-      });
-    }
-    return cred;
-  }).catch(function (e) {
-    throw new Error(message(e));
-  });
-},
-
-    signUp: function (email, password) {
-      return readyAuth().then(function (a) {
-        return a.createUserWithEmailAndPassword(
-          String(email || "").trim(),
-          password || ""
-        ).then(function (cred) {
-          return cred.user.sendEmailVerification().then(function () {
-            return cred;
-          });
+      email = String(email || "").trim().toLowerCase();
+      password = password || "";
+      if (!email || !password) return Promise.reject(new Error("Please enter your email and password."));
+      /* There are no customer accounts, so other emails are refused without contacting Firebase. */
+      if (!isOwnerEmail(email)) return Promise.reject(new Error(GENERIC_BAD));
+      return whenAuth().then(function (a) {
+        return a.signInWithEmailAndPassword(email, password).then(function (cred) {
+          var user = cred.user;
+          if (user.emailVerified) return user;
+          return user.sendEmailVerification()
+            .catch(function () {})
+            .then(function () { return a.signOut(); })
+            .then(function () {
+              var err = new Error("Your email is not verified yet. We sent a verification link to " + CONFIG.ownerEmail + ". Open it, then sign in again.");
+              err.code = "vaqt/verify";
+              throw err;
+            });
         });
       }).catch(function (e) {
+        if (e && e.code === "vaqt/verify") throw e;
         throw new Error(message(e));
       });
     },
 
-    signInGoogle: function () {
-      return readyAuth().then(function (a) {
-        var provider = new firebase.auth.GoogleAuthProvider();
-        provider.setCustomParameters({
-          prompt: "select_account"
-        });
-        return a.signInWithRedirect(provider);
-      }).catch(function (e) {
-        throw new Error(message(e));
-      });
-    },
-    signInAnonymously: function () {
-      return readyAuth().then(function (a) {
-        if (a.currentUser) return a.currentUser;
-        return a.signInAnonymously().then(function (cred) {
-          return cred.user;
-        });
-      }).catch(function (e) {
-        throw new Error(message(e));
-      });
-    },
+    /* Always looks successful to the caller so the form cannot be used to probe which emails exist,
+       and only the owner address is ever sent to Firebase. */
     resetPassword: function (email) {
-      return readyAuth().then(function (a) {
-        return a.sendPasswordResetEmail(
-          String(email || "").trim()
-        );
-      }).catch(function (e) {
-        throw new Error(message(e));
-      });
+      email = String(email || "").trim().toLowerCase();
+      if (!email) return Promise.reject(new Error("Enter your email address first."));
+      if (!isOwnerEmail(email)) return Promise.resolve();
+      return whenAuth().then(function (a) { return a.sendPasswordResetEmail(email); })
+        .catch(function (e) {
+          var c = e && e.code;
+          if (c === "auth/user-not-found") return;
+          throw new Error(message(e));
+        });
     },
 
+    /* Re-reads the signed-in user from Firebase (for example after clicking the verification link). */
     reloadUser: function () {
-      return readyAuth().then(function (a) {
-        if (!a.currentUser) return;
-        return a.currentUser.reload().then(function () {
-          setUser(a.currentUser);
-        });
+      return whenAuth().then(function (a) {
+        if (!a.currentUser) return null;
+        return a.currentUser.reload()
+          .then(function () { return a.currentUser.getIdToken(true); })
+          .then(function () { applyUser(a.currentUser); emit(); return snap(); });
       });
     },
 
     signOut: function () {
-      return readyAuth().then(function (a) {
-        return a.signOut();
-      }).catch(function (e) {
-        throw new Error(message(e));
-      });
-    },
-
-    require: function (role, redirectTo) {
-      api.onChange(function (s) {
-        if (!s.user || (role === "owner" && s.role !== "owner")) {
-          w.location.replace(redirectTo || "login.html");
-        }
-      });
-    },
-
-    destination: function () {
-      var next = "";
-
-      try {
-        next = new URLSearchParams(w.location.search).get("next") || "";
-      } catch (e) {}
-
-      if (
-        next &&
-        /^[\w\-./#?=&%]+$/.test(next) &&
-        next.indexOf("//") < 0 &&
-        next.indexOf(":") < 0 &&
-        next.charAt(0) !== "\\"
-      ) {
-        return next;
-      }
-
-      return state.role === "owner"
-        ? CONFIG.afterLogin.owner
-        : CONFIG.afterLogin.customer;
+      return whenAuth().then(function (a) { return a.signOut(); })
+        .catch(function (e) { throw new Error(message(e)); });
     }
   };
 
   w.VaqtAuth = api;
-
-  window.__vaqtAuthInit = load(SDK + "firebase-app-compat.js")
-    .then(function () {
-      return load(SDK + "firebase-auth-compat.js");
-    })
-    .then(function () {
-      if (!firebase.apps.length) {
-        firebase.initializeApp(CONFIG.firebase);
-      }
-
-      auth = firebase.auth();
-      auth.useDeviceLanguage();
-
-      return auth.getRedirectResult().catch(function (e) {
-        state.error = message(e);
-        emit();
-      }).then(function () {
-        auth.onAuthStateChanged(setUser);
-      });
-    })
-    .catch(function (e) {
-      initError = message(e);
-      state.error = initError;
-      emit();
-      throw e;
-    });
-
 })(window);
-       

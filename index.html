@@ -160,20 +160,12 @@
     header .brand { font-size: 18px; letter-spacing: .22em; margin-right: auto; }
     .hbtn { padding: 6px 9px; font-size: 12px; }
   }
-  #acctM { position: fixed; inset: 0; z-index: 9400; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; }
-  #acctM .sheet { height: auto; max-height: 100%; border: 1px solid rgba(128,128,128,.35); border-radius: 12px; }
-  #acctM .ocard { margin: 8px 0; padding: 10px; }
-  #aMsg { min-height: 18px; margin-top: 10px; font-size: 13px; color: var(--accent); }
-  .tabs { display: flex; gap: 6px; margin: 12px 0 4px; }
-  .tab { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid rgba(128,128,128,.4); background: transparent; color: inherit; font: 13px system-ui, -apple-system, sans-serif; cursor: pointer; }
-  .tab.on { background: var(--accent); border-color: var(--accent); color: #1c1a17; font-weight: 600; }
-  .vq-wait #stage, .vq-wait #gallery { visibility: hidden; }
 </style>
 </head>
 <body>
 <div id="stage"><div id="empty" hidden>No watches in this section yet.</div></div>
 <div id="gallery" hidden></div>
-<header><div class="brand">VAQT</div><div class="tag">Watchmakers since 1974</div><button id="wishBtn" class="hbtn" type="button" aria-label="Saved watches">♥ 0</button><button id="cartBtn" class="hbtn" type="button" hidden>Cart (0)</button><button id="acctBtn" class="hbtn" type="button">Account</button><button id="ordersBtn" class="hbtn" type="button" hidden>Orders</button><button id="mgBtn" class="hbtn" type="button" aria-label="Manage watches" hidden>Manage</button></header>
+<header><div class="brand">VAQT</div><div class="tag">Watchmakers since 1974</div><button id="wishBtn" class="hbtn" type="button" aria-label="Saved watches">♥ 0</button><button id="cartBtn" class="hbtn" type="button" hidden>Cart (0)</button><button id="ordersBtn" class="hbtn" type="button" hidden>Orders</button><button id="mgBtn" class="hbtn" type="button" aria-label="Manage watches" hidden>Manage</button><button id="outBtn" class="hbtn" type="button" hidden>Logout</button></header>
 <nav id="nav" aria-label="Watch sections"><a href="#all" data-s="all">All</a><a href="#men" data-s="men">Men</a><a href="#women" data-s="women">Women</a><a href="#unisex" data-s="unisex">Unisex</a></nav>
 <div id="info"><div class="n"></div><div class="p"></div><div class="btnrow"><button id="ordBtn" class="btn pri" type="button" hidden>Order</button><button id="cartAdd" class="btn" type="button" hidden>Add to cart</button><button id="likeBtn" class="btn heart" type="button" aria-label="Save">♡</button></div><div class="h">Drag to turn the ring. Let go to throw it.</div></div>
 <div id="panel" hidden role="dialog" aria-label="Manage watches"><div class="sheet">
@@ -210,27 +202,6 @@
   <div id="oMsg" role="status"></div>
   <a id="oSend" class="btn pri" target="_blank" rel="noopener">Send order on WhatsApp</a>
   <p class="note">WhatsApp will open with your order ready to send. Press send there. The shop will confirm price, payment and delivery with you.</p>
-</div></div>
-<div id="acctM" hidden role="dialog" aria-label="My account"><div class="sheet">
-  <div class="top"><h2>My account</h2><button class="btn" id="aX" type="button">Close</button></div>
-  <div class="tabs"><button class="tab on" id="tabC" type="button">Customer</button><button class="tab" id="tabO" type="button">Owner</button></div>
-  <div id="paneC">
-  <p class="note">Save your details to order faster. There is no password, and your details stay on this phone only.</p>
-  <label for="aName">Name</label><input type="text" id="aName" maxlength="60" autocomplete="name">
-  <label for="aPhone">Phone number</label><input type="tel" id="aPhone" maxlength="15" autocomplete="tel" inputmode="tel">
-  <label for="aAddr">Delivery address</label><textarea id="aAddr" rows="3" maxlength="300" autocomplete="street-address"></textarea>
-  <div class="acts"><button class="btn pri" id="aSave" type="button">Save details</button><button class="btn" id="aOut" type="button">Clear my details</button><button class="btn" id="aSignOut" type="button">Sign out</button></div>
-  <div id="aMsg" role="status"></div>
-  <div class="sec">My orders</div>
-  <div id="aOrders"></div>
-  <div class="acts"><button class="btn sm" id="aClear" type="button">Clear history</button></div>
-  </div>
-  <div id="paneO" hidden>
-    <p class="note" id="oStat"></p>
-    <div class="acts" id="oIn" hidden><button class="btn pri" id="goMg" type="button">Manage watches</button><button class="btn" id="goOr" type="button" hidden>Orders</button></div>
-    <div class="acts" id="oOut"><a class="btn pri" href="login.html">Open the login page</a></div>
-    <p class="note">The owner signs in on the login page with the owner phone number. Nobody else can open the owner controls.</p>
-  </div>
 </div></div>
 <script src="vaqt-auth.js"></script>
 <script src="vaqt-backend.js"></script>
@@ -440,7 +411,7 @@
   };
   $("cancelBtn").onclick = function () { resetForm(); msg(""); };
   function closePanel() { panel.hidden = true; }
-  $("mgBtn").onclick = function () { panel.hidden = false; modeUI(); renderList(); };
+  $("mgBtn").onclick = function () { if (!ART) return; panel.hidden = false; modeUI(); renderList(); };
   $("xBtn").onclick = closePanel;
   panel.addEventListener("pointerdown", function (e) { if (e.target === panel) closePanel(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePanel(); });
@@ -463,13 +434,6 @@
     });
   };
   $("discBtn").onclick = function () { P = load(); WA = waClean(readData().wa); $("fWa").value = WA; resetForm(); dirty = false; build(); renderList(); pubUI(); msg("Changes discarded."); };
-  if (window.claude && claude.use) {
-    claude.use("user").then(function (u) { return u ? u.canEdit() : false; }).then(function (ok) {
-      if (!ok) return;
-      claude.use("artifact").then(function (a) { if (a) { ART = a; $("mgBtn").hidden = false; } }).catch(function () {});
-      return claude.use("db").then(function (d) { if (d) { DB = d; $("ordersBtn").hidden = false; subOrders(); if (view === "orders") build(); } });
-    }).catch(function () {});
-  }
 
   var gal = $("gallery"), gTotal = null, grq = 0, galItems = [], gDots = [], gScroll = null, gView = "", gCur = 0, gRaf = 0;
   var CASEN = { steel: "Steel", gold: "Gold", rose: "Rose gold", black: "Black" };
@@ -648,7 +612,7 @@
     syncInfo();
     if (view !== "all") buildGallery();
   });
-  var DB = null, ORD = [], ordUnsub = null, ordFilter = "all";
+  var DB = null, ORD = [], ordUnsub = null, ordFilter = "all", ordErr = "", authKnown = false;
   var STAT = ["new", "confirmed", "delivered", "cancelled"], STATL = { "new": "New", confirmed: "Confirmed", delivered: "Delivered", cancelled: "Cancelled" };
   function subOrders() {
     if (!DB || ordUnsub) return;
@@ -661,7 +625,7 @@
         var n = ORD.filter(function (o) { return o.status === "new"; }).length;
         $("ordersBtn").textContent = n ? "Orders (" + n + ")" : "Orders";
         if (view === "orders") renderOrders();
-      }, function () { $("ordersBtn").hidden = true; });
+      }, function () { ordUnsub = null; ordErr = "Could not load orders. Check that the Firestore rules from the setup guide are published."; if (view === "orders") renderOrders(); });
     } catch (e) {}
   }
   function parseOrder(text) {
@@ -684,7 +648,8 @@
   function renderOrders() {
     var box = $("ordList"); if (!box) return; box.textContent = "";
     var list = ORD.filter(function (o) { return ordFilter === "all" || o.status === ordFilter; });
-    if (!list.length) box.appendChild(mk("div", "note", "No orders here yet."));
+    if (ordErr) box.appendChild(mk("div", "note", ordErr));
+    else if (!list.length) box.appendChild(mk("div", "note", "No orders here yet."));
     list.forEach(function (o) {
       var c = mk("div", "ocard"), h = mk("div", "ohead");
       h.appendChild(mk("strong", "", "Order " + o.id.slice(-4).toUpperCase()));
@@ -714,7 +679,7 @@
     gView = "orders"; grq++; galItems = []; gDots = []; gScroll = null; gTotal = null;
     gal.textContent = ""; gal.className = "ordview";
     var pg = mk("div", "ordpage"); pg.appendChild(mk("h1", "", "Orders"));
-    if (!DB) { pg.appendChild(mk("div", "note", "Open this page with the owner account to see orders.")); gal.appendChild(pg); return; }
+    if (!DB) { pg.appendChild(mk("div", "note", authKnown ? "Orders are visible to the shop owner only." : "Loading\u2026")); gal.appendChild(pg); return; }
     pg.appendChild(mk("div", "note", window.VaqtBackend ? "Orders placed on the website appear here automatically. Only you can see this page." : "Paste an order message to add it."));
     var ta = mk("textarea"); ta.id = "ordPaste"; ta.placeholder = "Paste the order message here";
     var add = mk("button", "btn pri", "Add order"); add.type = "button";
@@ -735,12 +700,9 @@
     renderOrders();
   }
   $("ordersBtn").onclick = function () { setView("orders"); };
-  var acctBtn = $("acctBtn"), prof = {}, hist = [];
+  var prof = {};
   try { prof = JSON.parse(localStorage.getItem("vaqt.profile.v1")) || {}; } catch (e) { prof = {}; }
-  hist = lsGet("vaqt.myorders.v1").filter(function (h) { return h && Array.isArray(h.items); }).slice(0, 30);
   function saveProf() { try { localStorage.setItem("vaqt.profile.v1", JSON.stringify(prof)); } catch (e) {} }
-  function saveHist() { lsSet("vaqt.myorders.v1", hist); }
-  function refreshAcct() { var n = String(prof.name || "").trim().split(/\s+/)[0] || ""; acctBtn.textContent = n ? "Hi, " + n.slice(0, 10) : "Account"; }
   function prefill() {
     if (!$("oName").value && prof.name) $("oName").value = prof.name;
     if (!$("oPhone").value && prof.phone) $("oPhone").value = prof.phone;
@@ -754,44 +716,45 @@
   function recordOrder() {
     var items = curItems().map(function (it) { return { name: it.p.name, col: it.p.col, q: it.q, price: it.p.price }; }), total = 0;
     items.forEach(function (it) { total += it.price * it.q; });
-    hist.unshift({ t: Date.now(), items: items, total: total }); hist = hist.slice(0, 30); saveHist();
     if (window.VaqtBackend) VaqtBackend.addOrder({ name: $("oName").value.trim(), phone: $("oPhone").value.trim(), address: $("oAddr").value.trim(), note: $("oNote").value.trim(), total: total, items: items });
     if ($("oRemember").checked) { prof = { name: $("oName").value.trim(), phone: $("oPhone").value.trim(), address: $("oAddr").value.trim() }; saveProf(); }
-    refreshAcct();
   }
-  function renderAcct() {
-    $("aName").value = prof.name || ""; $("aPhone").value = prof.phone || ""; $("aAddr").value = prof.address || ""; $("aMsg").textContent = "";
-    var box = $("aOrders"); box.textContent = "";
-    if (!hist.length) box.appendChild(mk("div", "note", "No orders yet. Orders you send from this phone will be listed here."));
-    hist.forEach(function (h) {
-      var c = mk("div", "ocard"); c.appendChild(mk("div", "omuted", (h.t ? new Date(h.t).toLocaleString() : "") + "  |  Opened in WhatsApp"));
-      h.items.forEach(function (it) { c.appendChild(mk("div", "oinfo", String(it.name || "Watch") + "  x " + (+it.q || 0) + "  =  " + inr((+it.price || 0) * (+it.q || 0)))); });
-      c.appendChild(mk("div", "ototal", "Total: " + inr(+h.total || 0))); box.appendChild(c);
-    });
-  }
-  function showTab(c) {
-    $("paneC").hidden = !c; $("paneO").hidden = c; $("tabC").className = c ? "tab on" : "tab"; $("tabO").className = c ? "tab" : "tab on";
-    if (!c) {
-      var on = !!ART || !!DB;
-      $("oStat").textContent = on ? "You are signed in as the owner." : "You are not signed in as the owner. Only the owner and editors can manage watches and see orders.";
-      $("oIn").hidden = !on; $("oOut").hidden = on; $("goMg").hidden = !ART; $("goOr").hidden = !DB;
+
+  /* ---------- owner mode: Manage, Orders and Logout are shown only to the signed-in owner ----------
+     This only controls what is visible. The Firestore security rules are what actually protect the data. */
+  var ownerOn = false;
+  function applyOwner(on) {
+    if (on === ownerOn) return;
+    ownerOn = on;
+    if (!on) {
+      ART = null; DB = null; ORD = []; ordErr = "";
+      if (ordUnsub) { try { ordUnsub(); } catch (e) {} ordUnsub = null; }
+      $("mgBtn").hidden = true; $("ordersBtn").hidden = true; $("outBtn").hidden = true; $("ordersBtn").textContent = "Orders";
+      closePanel(); dirty = false; pubUI();
+      return;
     }
+    $("outBtn").hidden = false;
+    if (!(window.claude && claude.use)) return;
+    claude.use("artifact").then(function (a) { if (a && ownerOn) { ART = a; $("mgBtn").hidden = false; } }).catch(function () {});
+    claude.use("db").then(function (d) {
+      if (!d || !ownerOn) return;
+      DB = d; ordErr = ""; $("ordersBtn").hidden = false; subOrders(); if (view === "orders") build();
+    }).catch(function () {});
   }
-  $("tabC").onclick = function () { showTab(true); };
-  $("tabO").onclick = function () { showTab(false); };
-  $("goMg").onclick = function () { $("acctM").hidden = true; $("mgBtn").click(); };
-  $("goOr").onclick = function () { $("acctM").hidden = true; setView("orders"); };
-  acctBtn.onclick = function () { renderAcct(); showTab(true); $("acctM").hidden = false; };
-  $("aSave").onclick = function () {
-    prof = { name: $("aName").value.trim(), phone: $("aPhone").value.trim(), address: $("aAddr").value.trim() };
-    saveProf(); refreshAcct(); $("aMsg").textContent = "Details saved on this phone.";
+  $("outBtn").onclick = function () {
+    var b = this; b.disabled = true;
+    (window.VaqtAuth ? VaqtAuth.signOut() : Promise.resolve()).catch(function () {}).then(function () { b.disabled = false; });
   };
-  $("aOut").onclick = function () { prof = {}; saveProf(); refreshAcct(); renderAcct(); $("aMsg").textContent = "Your details were cleared from this phone."; };
-  $("aClear").onclick = function () { hist = []; saveHist(); renderAcct(); };
-  $("aX").onclick = function () { $("acctM").hidden = true; };
-  $("acctM").addEventListener("pointerdown", function (e) { if (e.target === $("acctM")) $("acctM").hidden = true; });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") $("acctM").hidden = true; });
-  refreshAcct();
+  if (window.VaqtAuth) {
+    VaqtAuth.onChange(function (st) {
+      authKnown = true;
+      var on = st.role === "owner";
+      applyOwner(on);
+      if (!on && view === "orders") setView("all");
+    });
+  } else if (window.claude && claude.use) {
+    claude.use("user").then(function (u) { return u ? u.canEdit() : false; }).then(function (ok) { authKnown = true; applyOwner(!!ok); }).catch(function () {});
+  }
   var PL = { men: "Men\u2019s", women: "Women\u2019s", unisex: "Unisex", saved: "Saved", cart: "Cart" };
   function fromHash() { var h = ""; try { h = (location.hash || "").replace("#", ""); } catch (e) {} return (h === "saved" || h === "cart" || h === "orders" || Object.prototype.hasOwnProperty.call(SECS, h)) ? h : "all"; }
   function updateNav() {
@@ -809,7 +772,8 @@
     $("pTitle").textContent = all ? "Manage watches" : "Manage " + PL[view] + " watches";
   }
   function setView(v) {
-    if (v === view) return;
+    if (v === "orders" && authKnown && !ownerOn) v = "all";
+    if (v === view) { try { if (location.hash === "#orders" && v === "all") location.hash = "all"; } catch (e) {} return; }
     view = v; resetForm(); msg(""); build(); modeUI(); renderList();
     try { if (location.hash !== "#" + v) location.hash = v; } catch (e) {}
   }
@@ -1081,20 +1045,12 @@
     header .brand { font-size: 18px; letter-spacing: .22em; margin-right: auto; }
     .hbtn { padding: 6px 9px; font-size: 12px; }
   }
-  #acctM { position: fixed; inset: 0; z-index: 9400; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; }
-  #acctM .sheet { height: auto; max-height: 100%; border: 1px solid rgba(128,128,128,.35); border-radius: 12px; }
-  #acctM .ocard { margin: 8px 0; padding: 10px; }
-  #aMsg { min-height: 18px; margin-top: 10px; font-size: 13px; color: var(--accent); }
-  .tabs { display: flex; gap: 6px; margin: 12px 0 4px; }
-  .tab { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid rgba(128,128,128,.4); background: transparent; color: inherit; font: 13px system-ui, -apple-system, sans-serif; cursor: pointer; }
-  .tab.on { background: var(--accent); border-color: var(--accent); color: #1c1a17; font-weight: 600; }
-  .vq-wait #stage, .vq-wait #gallery { visibility: hidden; }
 </style>
 </head>
 <body>
 <div id="stage"><div id="empty" hidden>No watches in this section yet.</div></div>
 <div id="gallery" hidden></div>
-<header><div class="brand">VAQT</div><div class="tag">Watchmakers since 1974</div><button id="wishBtn" class="hbtn" type="button" aria-label="Saved watches">♥ 0</button><button id="cartBtn" class="hbtn" type="button" hidden>Cart (0)</button><button id="acctBtn" class="hbtn" type="button">Account</button><button id="ordersBtn" class="hbtn" type="button" hidden>Orders</button><button id="mgBtn" class="hbtn" type="button" aria-label="Manage watches" hidden>Manage</button></header>
+<header><div class="brand">VAQT</div><div class="tag">Watchmakers since 1974</div><button id="wishBtn" class="hbtn" type="button" aria-label="Saved watches">♥ 0</button><button id="cartBtn" class="hbtn" type="button" hidden>Cart (0)</button><button id="ordersBtn" class="hbtn" type="button" hidden>Orders</button><button id="mgBtn" class="hbtn" type="button" aria-label="Manage watches" hidden>Manage</button><button id="outBtn" class="hbtn" type="button" hidden>Logout</button></header>
 <nav id="nav" aria-label="Watch sections"><a href="#all" data-s="all">All</a><a href="#men" data-s="men">Men</a><a href="#women" data-s="women">Women</a><a href="#unisex" data-s="unisex">Unisex</a></nav>
 <div id="info"><div class="n"></div><div class="p"></div><div class="btnrow"><button id="ordBtn" class="btn pri" type="button" hidden>Order</button><button id="cartAdd" class="btn" type="button" hidden>Add to cart</button><button id="likeBtn" class="btn heart" type="button" aria-label="Save">♡</button></div><div class="h">Drag to turn the ring. Let go to throw it.</div></div>
 <div id="panel" hidden role="dialog" aria-label="Manage watches"><div class="sheet">
@@ -1131,27 +1087,6 @@
   <div id="oMsg" role="status"></div>
   <a id="oSend" class="btn pri" target="_blank" rel="noopener">Send order on WhatsApp</a>
   <p class="note">WhatsApp will open with your order ready to send. Press send there. The shop will confirm price, payment and delivery with you.</p>
-</div></div>
-<div id="acctM" hidden role="dialog" aria-label="My account"><div class="sheet">
-  <div class="top"><h2>My account</h2><button class="btn" id="aX" type="button">Close</button></div>
-  <div class="tabs"><button class="tab on" id="tabC" type="button">Customer</button><button class="tab" id="tabO" type="button">Owner</button></div>
-  <div id="paneC">
-  <p class="note">Save your details to order faster. There is no password, and your details stay on this phone only.</p>
-  <label for="aName">Name</label><input type="text" id="aName" maxlength="60" autocomplete="name">
-  <label for="aPhone">Phone number</label><input type="tel" id="aPhone" maxlength="15" autocomplete="tel" inputmode="tel">
-  <label for="aAddr">Delivery address</label><textarea id="aAddr" rows="3" maxlength="300" autocomplete="street-address"></textarea>
-  <div class="acts"><button class="btn pri" id="aSave" type="button">Save details</button><button class="btn" id="aOut" type="button">Clear my details</button><button class="btn" id="aSignOut" type="button">Sign out</button></div>
-  <div id="aMsg" role="status"></div>
-  <div class="sec">My orders</div>
-  <div id="aOrders"></div>
-  <div class="acts"><button class="btn sm" id="aClear" type="button">Clear history</button></div>
-  </div>
-  <div id="paneO" hidden>
-    <p class="note" id="oStat"></p>
-    <div class="acts" id="oIn" hidden><button class="btn pri" id="goMg" type="button">Manage watches</button><button class="btn" id="goOr" type="button" hidden>Orders</button></div>
-    <div class="acts" id="oOut"><a class="btn pri" href="login.html">Open the login page</a></div>
-    <p class="note">The owner signs in on the login page with the owner phone number. Nobody else can open the owner controls.</p>
-  </div>
 </div></div>
 @@VAQT_DATA@@
 <script>
@@ -1359,7 +1294,7 @@
   };
   $("cancelBtn").onclick = function () { resetForm(); msg(""); };
   function closePanel() { panel.hidden = true; }
-  $("mgBtn").onclick = function () { panel.hidden = false; modeUI(); renderList(); };
+  $("mgBtn").onclick = function () { if (!ART) return; panel.hidden = false; modeUI(); renderList(); };
   $("xBtn").onclick = closePanel;
   panel.addEventListener("pointerdown", function (e) { if (e.target === panel) closePanel(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePanel(); });
@@ -1382,13 +1317,6 @@
     });
   };
   $("discBtn").onclick = function () { P = load(); WA = waClean(readData().wa); $("fWa").value = WA; resetForm(); dirty = false; build(); renderList(); pubUI(); msg("Changes discarded."); };
-  if (window.claude && claude.use) {
-    claude.use("user").then(function (u) { return u ? u.canEdit() : false; }).then(function (ok) {
-      if (!ok) return;
-      claude.use("artifact").then(function (a) { if (a) { ART = a; $("mgBtn").hidden = false; } }).catch(function () {});
-      return claude.use("db").then(function (d) { if (d) { DB = d; $("ordersBtn").hidden = false; subOrders(); if (view === "orders") build(); } });
-    }).catch(function () {});
-  }
 
   var gal = $("gallery"), gTotal = null, grq = 0, galItems = [], gDots = [], gScroll = null, gView = "", gCur = 0, gRaf = 0;
   var CASEN = { steel: "Steel", gold: "Gold", rose: "Rose gold", black: "Black" };
@@ -1567,7 +1495,7 @@
     syncInfo();
     if (view !== "all") buildGallery();
   });
-  var DB = null, ORD = [], ordUnsub = null, ordFilter = "all";
+  var DB = null, ORD = [], ordUnsub = null, ordFilter = "all", ordErr = "", authKnown = false;
   var STAT = ["new", "confirmed", "delivered", "cancelled"], STATL = { "new": "New", confirmed: "Confirmed", delivered: "Delivered", cancelled: "Cancelled" };
   function subOrders() {
     if (!DB || ordUnsub) return;
@@ -1580,7 +1508,7 @@
         var n = ORD.filter(function (o) { return o.status === "new"; }).length;
         $("ordersBtn").textContent = n ? "Orders (" + n + ")" : "Orders";
         if (view === "orders") renderOrders();
-      }, function () { $("ordersBtn").hidden = true; });
+      }, function () { ordUnsub = null; ordErr = "Could not load orders. Check that the Firestore rules from the setup guide are published."; if (view === "orders") renderOrders(); });
     } catch (e) {}
   }
   function parseOrder(text) {
@@ -1603,7 +1531,8 @@
   function renderOrders() {
     var box = $("ordList"); if (!box) return; box.textContent = "";
     var list = ORD.filter(function (o) { return ordFilter === "all" || o.status === ordFilter; });
-    if (!list.length) box.appendChild(mk("div", "note", "No orders here yet."));
+    if (ordErr) box.appendChild(mk("div", "note", ordErr));
+    else if (!list.length) box.appendChild(mk("div", "note", "No orders here yet."));
     list.forEach(function (o) {
       var c = mk("div", "ocard"), h = mk("div", "ohead");
       h.appendChild(mk("strong", "", "Order " + o.id.slice(-4).toUpperCase()));
@@ -1633,7 +1562,7 @@
     gView = "orders"; grq++; galItems = []; gDots = []; gScroll = null; gTotal = null;
     gal.textContent = ""; gal.className = "ordview";
     var pg = mk("div", "ordpage"); pg.appendChild(mk("h1", "", "Orders"));
-    if (!DB) { pg.appendChild(mk("div", "note", "Open this page with the owner account to see orders.")); gal.appendChild(pg); return; }
+    if (!DB) { pg.appendChild(mk("div", "note", authKnown ? "Orders are visible to the shop owner only." : "Loading\u2026")); gal.appendChild(pg); return; }
     pg.appendChild(mk("div", "note", window.VaqtBackend ? "Orders placed on the website appear here automatically. Only you can see this page." : "Paste an order message to add it."));
     var ta = mk("textarea"); ta.id = "ordPaste"; ta.placeholder = "Paste the order message here";
     var add = mk("button", "btn pri", "Add order"); add.type = "button";
@@ -1654,12 +1583,9 @@
     renderOrders();
   }
   $("ordersBtn").onclick = function () { setView("orders"); };
-  var acctBtn = $("acctBtn"), prof = {}, hist = [];
+  var prof = {};
   try { prof = JSON.parse(localStorage.getItem("vaqt.profile.v1")) || {}; } catch (e) { prof = {}; }
-  hist = lsGet("vaqt.myorders.v1").filter(function (h) { return h && Array.isArray(h.items); }).slice(0, 30);
   function saveProf() { try { localStorage.setItem("vaqt.profile.v1", JSON.stringify(prof)); } catch (e) {} }
-  function saveHist() { lsSet("vaqt.myorders.v1", hist); }
-  function refreshAcct() { var n = String(prof.name || "").trim().split(/\s+/)[0] || ""; acctBtn.textContent = n ? "Hi, " + n.slice(0, 10) : "Account"; }
   function prefill() {
     if (!$("oName").value && prof.name) $("oName").value = prof.name;
     if (!$("oPhone").value && prof.phone) $("oPhone").value = prof.phone;
@@ -1673,44 +1599,45 @@
   function recordOrder() {
     var items = curItems().map(function (it) { return { name: it.p.name, col: it.p.col, q: it.q, price: it.p.price }; }), total = 0;
     items.forEach(function (it) { total += it.price * it.q; });
-    hist.unshift({ t: Date.now(), items: items, total: total }); hist = hist.slice(0, 30); saveHist();
     if (window.VaqtBackend) VaqtBackend.addOrder({ name: $("oName").value.trim(), phone: $("oPhone").value.trim(), address: $("oAddr").value.trim(), note: $("oNote").value.trim(), total: total, items: items });
     if ($("oRemember").checked) { prof = { name: $("oName").value.trim(), phone: $("oPhone").value.trim(), address: $("oAddr").value.trim() }; saveProf(); }
-    refreshAcct();
   }
-  function renderAcct() {
-    $("aName").value = prof.name || ""; $("aPhone").value = prof.phone || ""; $("aAddr").value = prof.address || ""; $("aMsg").textContent = "";
-    var box = $("aOrders"); box.textContent = "";
-    if (!hist.length) box.appendChild(mk("div", "note", "No orders yet. Orders you send from this phone will be listed here."));
-    hist.forEach(function (h) {
-      var c = mk("div", "ocard"); c.appendChild(mk("div", "omuted", (h.t ? new Date(h.t).toLocaleString() : "") + "  |  Opened in WhatsApp"));
-      h.items.forEach(function (it) { c.appendChild(mk("div", "oinfo", String(it.name || "Watch") + "  x " + (+it.q || 0) + "  =  " + inr((+it.price || 0) * (+it.q || 0)))); });
-      c.appendChild(mk("div", "ototal", "Total: " + inr(+h.total || 0))); box.appendChild(c);
-    });
-  }
-  function showTab(c) {
-    $("paneC").hidden = !c; $("paneO").hidden = c; $("tabC").className = c ? "tab on" : "tab"; $("tabO").className = c ? "tab" : "tab on";
-    if (!c) {
-      var on = !!ART || !!DB;
-      $("oStat").textContent = on ? "You are signed in as the owner." : "You are not signed in as the owner. Only the owner and editors can manage watches and see orders.";
-      $("oIn").hidden = !on; $("oOut").hidden = on; $("goMg").hidden = !ART; $("goOr").hidden = !DB;
+
+  /* ---------- owner mode: Manage, Orders and Logout are shown only to the signed-in owner ----------
+     This only controls what is visible. The Firestore security rules are what actually protect the data. */
+  var ownerOn = false;
+  function applyOwner(on) {
+    if (on === ownerOn) return;
+    ownerOn = on;
+    if (!on) {
+      ART = null; DB = null; ORD = []; ordErr = "";
+      if (ordUnsub) { try { ordUnsub(); } catch (e) {} ordUnsub = null; }
+      $("mgBtn").hidden = true; $("ordersBtn").hidden = true; $("outBtn").hidden = true; $("ordersBtn").textContent = "Orders";
+      closePanel(); dirty = false; pubUI();
+      return;
     }
+    $("outBtn").hidden = false;
+    if (!(window.claude && claude.use)) return;
+    claude.use("artifact").then(function (a) { if (a && ownerOn) { ART = a; $("mgBtn").hidden = false; } }).catch(function () {});
+    claude.use("db").then(function (d) {
+      if (!d || !ownerOn) return;
+      DB = d; ordErr = ""; $("ordersBtn").hidden = false; subOrders(); if (view === "orders") build();
+    }).catch(function () {});
   }
-  $("tabC").onclick = function () { showTab(true); };
-  $("tabO").onclick = function () { showTab(false); };
-  $("goMg").onclick = function () { $("acctM").hidden = true; $("mgBtn").click(); };
-  $("goOr").onclick = function () { $("acctM").hidden = true; setView("orders"); };
-  acctBtn.onclick = function () { renderAcct(); showTab(true); $("acctM").hidden = false; };
-  $("aSave").onclick = function () {
-    prof = { name: $("aName").value.trim(), phone: $("aPhone").value.trim(), address: $("aAddr").value.trim() };
-    saveProf(); refreshAcct(); $("aMsg").textContent = "Details saved on this phone.";
+  $("outBtn").onclick = function () {
+    var b = this; b.disabled = true;
+    (window.VaqtAuth ? VaqtAuth.signOut() : Promise.resolve()).catch(function () {}).then(function () { b.disabled = false; });
   };
-  $("aOut").onclick = function () { prof = {}; saveProf(); refreshAcct(); renderAcct(); $("aMsg").textContent = "Your details were cleared from this phone."; };
-  $("aClear").onclick = function () { hist = []; saveHist(); renderAcct(); };
-  $("aX").onclick = function () { $("acctM").hidden = true; };
-  $("acctM").addEventListener("pointerdown", function (e) { if (e.target === $("acctM")) $("acctM").hidden = true; });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") $("acctM").hidden = true; });
-  refreshAcct();
+  if (window.VaqtAuth) {
+    VaqtAuth.onChange(function (st) {
+      authKnown = true;
+      var on = st.role === "owner";
+      applyOwner(on);
+      if (!on && view === "orders") setView("all");
+    });
+  } else if (window.claude && claude.use) {
+    claude.use("user").then(function (u) { return u ? u.canEdit() : false; }).then(function (ok) { authKnown = true; applyOwner(!!ok); }).catch(function () {});
+  }
   var PL = { men: "Men\u2019s", women: "Women\u2019s", unisex: "Unisex", saved: "Saved", cart: "Cart" };
   function fromHash() { var h = ""; try { h = (location.hash || "").replace("#", ""); } catch (e) {} return (h === "saved" || h === "cart" || h === "orders" || Object.prototype.hasOwnProperty.call(SECS, h)) ? h : "all"; }
   function updateNav() {
@@ -1728,7 +1655,8 @@
     $("pTitle").textContent = all ? "Manage watches" : "Manage " + PL[view] + " watches";
   }
   function setView(v) {
-    if (v === view) return;
+    if (v === "orders" && authKnown && !ownerOn) v = "all";
+    if (v === view) { try { if (location.hash === "#orders" && v === "all") location.hash = "all"; } catch (e) {} return; }
     view = v; resetForm(); msg(""); build(); modeUI(); renderList();
     try { if (location.hash !== "#" + v) location.hash = v; } catch (e) {}
   }
