@@ -93,10 +93,19 @@
   }
 
   function setUser(user) {
-    state.user = user || null;
-    state.email = user && user.email || "";
-    state.role = roleOf(user);
-    emit();
+  state.user = user || null;
+  state.email = user && user.email || "";
+  state.role = roleOf(user);
+  emit();
+
+  if (user && user.email && !user.emailVerified) {
+    user.reload().then(function () {
+      state.user = auth.currentUser;
+      state.email = auth.currentUser.email || "";
+      state.role = roleOf(auth.currentUser);
+      emit();
+    }).catch(function () {});
+  }
   }
 
   function readyAuth() {
