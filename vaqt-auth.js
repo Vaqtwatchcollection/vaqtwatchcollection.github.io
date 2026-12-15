@@ -125,15 +125,25 @@
     },
 
     signIn: function (email, password) {
-      return readyAuth().then(function (a) {
-        return a.signInWithEmailAndPassword(
-          String(email || "").trim(),
-          password || ""
-        );
-      }).catch(function (e) {
-        throw new Error(message(e));
+  return readyAuth().then(function (a) {
+    return a.signInWithEmailAndPassword(
+      String(email || "").trim(),
+      password || ""
+    );
+  }).then(function (cred) {
+    if (
+      String(cred.user.email || "").toLowerCase() === CONFIG.ownerEmail &&
+      !cred.user.emailVerified
+    ) {
+      return cred.user.sendEmailVerification().then(function () {
+        throw new Error("Verification email sent. Please check your Gmail inbox and verify your email.");
       });
-    },
+    }
+    return cred;
+  }).catch(function (e) {
+    throw new Error(message(e));
+  });
+},
 
     signUp: function (email, password) {
       return readyAuth().then(function (a) {
